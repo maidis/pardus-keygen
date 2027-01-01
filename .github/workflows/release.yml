@@ -45,6 +45,11 @@ jobs:
             libasound2-dev \
             libpulse-dev
 
+      - name: Set up Python 3.12 for aqtinstall
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install Qt ${{ env.QT_VERSION }}
         uses: jurplel/install-qt-action@v4
         with:
@@ -52,7 +57,8 @@ jobs:
           host: linux
           target: desktop
           arch: linux_gcc_64
-          modules: 'qtmultimedia qtsvg'
+          modules: 'qtmultimedia'
+          setup-python: 'false'
           cache: true
 
       - name: Configure and build
@@ -133,6 +139,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Python 3.12 for aqtinstall
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install Qt ${{ env.QT_VERSION }}
         uses: jurplel/install-qt-action@v4
         with:
@@ -140,7 +151,8 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: 'qtmultimedia qtsvg'
+          modules: 'qtmultimedia'
+          setup-python: 'false'
           cache: true
 
       - name: Configure and build
@@ -174,13 +186,18 @@ jobs:
 
   build-macos:
     name: Build macOS (Universal arm64 + x86_64)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install Ninja
         run: brew install ninja
+
+      - name: Set up Python 3.12 for aqtinstall
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Install Qt ${{ env.QT_VERSION }}
         uses: jurplel/install-qt-action@v4
@@ -189,7 +206,8 @@ jobs:
           host: mac
           target: desktop
           arch: clang_64
-          modules: 'qtmultimedia qtsvg'
+          modules: 'qtmultimedia'
+          setup-python: 'false'
           cache: true
 
       - name: Configure and build universal .app bundle
