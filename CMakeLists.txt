@@ -6,6 +6,8 @@ project(pardus-keygen
     LANGUAGES C CXX
 )
 
+option(PARDUS_MACOS_BUNDLE "Build as a macOS .app bundle" OFF)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -26,6 +28,7 @@ set(PROJECT_SOURCES
     src/distroregistry.cpp
     src/xmaudioplayer.hpp
     src/xmaudioplayer.cpp
+    src/xm_decoder.h
     src/jar_xm_impl.c
     resources.qrc
 )
@@ -63,6 +66,16 @@ elseif(MSVC)
 endif()
 
 set_target_properties(pardus-keygen PROPERTIES
-    MACOSX_BUNDLE FALSE
+    MACOSX_BUNDLE ${PARDUS_MACOS_BUNDLE}
+    MACOSX_BUNDLE_BUNDLE_NAME "Pardus Keygen"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "org.maidis.pardus-keygen"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     WIN32_EXECUTABLE TRUE
+)
+
+include(GNUInstallDirs)
+install(TARGETS pardus-keygen
+    BUNDLE DESTINATION .
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )

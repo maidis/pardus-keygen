@@ -1,0 +1,270 @@
+name: Release (Windows, Linux, macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v2.0.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  QT_VERSION: '6.8.3'
+
+jobs:
+  build-linux:
+    name: Build Linux (x86_64)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system build and Qt runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build \
+            patchelf \
+            libgl1-mesa-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxcb-cursor0 \
+            libxcb-icccm4 \
+            libxcb-image0 \
+            libxcb-keysyms1 \
+            libxcb-render-util0 \
+            libxcb-shape0 \
+            libxcb-xinerama0 \
+            libxcb-xkb1 \
+            libasound2-dev \
+            libpulse-dev
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: 'qtmultimedia qtsvg'
+          cache: true
+
+      - name: Configure and build
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}"
+          cmake --build build --parallel
+
+      - name: Package portable Linux archive
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          STAGE="dist/pardus-keygen-${TAG}-linux-x86_64"
+          mkdir -p "${STAGE}/lib" "${STAGE}/plugins"
+
+          cp build/pardus-keygen "${STAGE}/pardus-keygen"
+          cp README.md COPYING LICENSE "${STAGE}/"
+
+          # Bundle Qt 6 shared libraries & FFmpeg/ICU libs from Qt installation
+          QT_LIB_DIR="${Qt6_DIR}/lib"
+          QT_PLUGINS_DIR="${Qt6_DIR}/plugins"
+
+          copy_qt_deps() {
+            local target="$1"
+            ldd "${target}" 2>/dev/null | awk '{print $3}' | grep "^${QT_LIB_DIR}" | while read -r lib; do
+              if [[ -f "${lib}" ]]; then
+                cp -nL "${lib}" "${STAGE}/lib/" || true
+              fi
+            done
+          }
+
+          copy_qt_deps "${STAGE}/pardus-keygen"
+
+          # Copy essential Qt plugins (platforms, svg, multimedia, wayland)
+          for pdir in platforms platformthemes xcbglintegrations wayland-shell-integration wayland-graphics-integration-client imageformats iconengines multimedia; do
+            if [[ -d "${QT_PLUGINS_DIR}/${pdir}" ]]; then
+              cp -r "${QT_PLUGINS_DIR}/${pdir}" "${STAGE}/plugins/"
+              find "${STAGE}/plugins/${pdir}" -name '*.so' -print0 | while IFS= read -r -d '' so; do
+                copy_qt_deps "${so}"
+              done
+            fi
+          done
+
+          # Copy transitive Qt dependencies of copied Qt libraries
+          for _ in 1 2; do
+            find "${STAGE}/lib" -name '*.so*' -print0 | while IFS= read -r -d '' so; do
+              copy_qt_deps "${so}"
+            done
+          done
+
+          # Set RPATH so the binary finds bundled Qt libs directly
+          patchelf --set-rpath '$ORIGIN/lib' "${STAGE}/pardus-keygen"
+          find "${STAGE}/lib" -name '*.so*' -type f -exec patchelf --set-rpath '$ORIGIN' {} + 2>/dev/null || true
+          find "${STAGE}/plugins" -name '*.so' -type f -exec patchelf --set-rpath '$ORIGIN/../../lib' {} + 2>/dev/null || true
+
+          cat << 'EOF' > "${STAGE}/qt.conf"
+          [Paths]
+          Plugins = plugins
+          EOF
+
+          mkdir -p artifacts
+          tar -czf "artifacts/pardus-keygen-${TAG}-linux-x86_64.tar.gz" -C dist "pardus-keygen-${TAG}-linux-x86_64"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: artifacts/*
+
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: 'qtmultimedia qtsvg'
+          cache: true
+
+      - name: Configure and build
+        shell: pwsh
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:Qt6_DIR"
+          cmake --build build --config Release --parallel
+
+      - name: Package portable Windows archive
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -and "${{ inputs.tag }}" -ne "") {
+            $tag = "${{ inputs.tag }}"
+          }
+          $stage = "dist\pardus-keygen-$tag-windows-x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "build\Release\pardus-keygen.exe" "$stage\"
+          Copy-Item "README.md", "COPYING", "LICENSE" "$stage\"
+
+          & "$env:Qt6_DIR\bin\windeployqt.exe" --release --no-translations --no-opengl-sw "$stage\pardus-keygen.exe"
+
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          Compress-Archive -Path $stage -DestinationPath "artifacts\pardus-keygen-$tag-windows-x64.zip"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: artifacts/*
+
+  build-macos:
+    name: Build macOS (Universal arm64 + x86_64)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: 'qtmultimedia qtsvg'
+          cache: true
+
+      - name: Configure and build universal .app bundle
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPARDUS_MACOS_BUNDLE=ON \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}"
+          cmake --build build --parallel
+
+      - name: Deploy Qt frameworks and package DMG + ZIP
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          fi
+
+          APP="build/pardus-keygen.app"
+          "${Qt6_DIR}/bin/macdeployqt" "${APP}" -always-overwrite
+          codesign --force --deep --sign - "${APP}"
+
+          mkdir -p artifacts dmg_root
+          cp -R "${APP}" dmg_root/
+          ln -s /Applications dmg_root/Applications
+
+          hdiutil create -volname "Pardus Keygen ${TAG}" \
+            -srcfolder dmg_root \
+            -ov -format UDZO \
+            "artifacts/pardus-keygen-${TAG}-macos-universal.dmg"
+
+          ditto -c -k --sequesterRsrc --keepParent "${APP}" \
+            "artifacts/pardus-keygen-${TAG}-macos-universal.zip"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: artifacts/*
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-24.04
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: release-files
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}
+          name: "pardus-keygen ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}"
+          generate_release_notes: true
+          body: |
+            ## pardus-keygen — Qt 6 Multi-Distro Edition
+
+            Klasik Pardus parodi anahtar üretecinin **Qt 6 / C++20** ile yeniden yazılmış, 19 Linux dağıtımı, 4 pencere şekli ve gerçek zamanlı audio visualizer içeren sürümü.
+
+            ### Öne Çıkanlar
+            - **19 Linux Dağıtımı:** Pardus, PiSi Linux, Ubuntu, Debian, Fedora, Arch Linux, Linux Mint, openSUSE, Manjaro, Gentoo, Kali Linux, NixOS, Pop!_OS, Alpine Linux, EndeavourOS, Slackware, Rocky Linux, RHEL ve Generic Linux (Tux) — her biri özgün anahtar biçimi, logo, tema rengi ve `Reset` şakası ile.
+            - **4 Pencere Şekli (`Ctrl+T`):** Klasik Kapsül, Modern Kart, Pahlı (Demoscene) ve Lisans Bileti.
+            - **Gömülü Sonsuz XM Müzik & Audio Visualizer:** `hede.xm` bellekten sonsuz döngüde çalar; logo çerçevesinin iç kenarında 56 bantlı gerçek zamanlı Radix-2 FFT visualizer çalışır.
+            - **Tamamen Gömülü Varlıklar & Hata Düzeltmeleri:** Tüm logolar, ikonlar ve müzik binary içinde gömülüdür; eski off-by-one (`Z`/`0`), busy-wait, re-entrancy ve pencere sürükleme sorunları giderildi.
+
+            > Tüm bunlar tamamen bir **şakadır**. Linux dağıtımları özgür ve ücretsizdir.
+          files: release-files/*
