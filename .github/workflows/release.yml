@@ -81,17 +81,24 @@ jobs:
           cp build/pardus-keygen "${STAGE}/pardus-keygen"
           cp README.md COPYING LICENSE "${STAGE}/"
 
-          # Bundle Qt 6 shared libraries & FFmpeg/ICU libs from Qt installation
-          QT_LIB_DIR="${Qt6_DIR}/lib"
-          QT_PLUGINS_DIR="${Qt6_DIR}/plugins"
+          # Query exact Qt 6 library & plugin paths via qmake
+          QT_LIB_DIR="$(qmake -query QT_INSTALL_LIBS)"
+          QT_PLUGINS_DIR="$(qmake -query QT_INSTALL_PLUGINS)"
+          echo "QT_LIB_DIR=${QT_LIB_DIR}"
+          echo "QT_PLUGINS_DIR=${QT_PLUGINS_DIR}"
 
           copy_qt_deps() {
             local target="$1"
-            ldd "${target}" 2>/dev/null | awk '{print $3}' | grep "^${QT_LIB_DIR}" | while read -r lib; do
-              if [[ -f "${lib}" ]]; then
-                cp -nL "${lib}" "${STAGE}/lib/" || true
+            local libs
+            libs="$(ldd "${target}" 2>/dev/null | awk '{print $3}' | grep "^${QT_LIB_DIR}" || true)"
+            while IFS= read -r lib; do
+              if [[ -n "${lib}" && -f "${lib}" ]]; then
+                local dst="${STAGE}/lib/$(basename "${lib}")"
+                if [[ ! -e "${dst}" ]]; then
+                  cp -L "${lib}" "${dst}"
+                fi
               fi
-            done
+            done <<< "${libs}"
           }
 
           copy_qt_deps "${STAGE}/pardus-keygen"
@@ -100,17 +107,17 @@ jobs:
           for pdir in platforms platformthemes xcbglintegrations wayland-shell-integration wayland-graphics-integration-client imageformats iconengines multimedia; do
             if [[ -d "${QT_PLUGINS_DIR}/${pdir}" ]]; then
               cp -r "${QT_PLUGINS_DIR}/${pdir}" "${STAGE}/plugins/"
-              find "${STAGE}/plugins/${pdir}" -name '*.so' -print0 | while IFS= read -r -d '' so; do
+              while IFS= read -r -d '' so; do
                 copy_qt_deps "${so}"
-              done
+              done < <(find "${STAGE}/plugins/${pdir}" -name '*.so' -print0)
             fi
           done
 
-          # Copy transitive Qt dependencies of copied Qt libraries
-          for _ in 1 2; do
-            find "${STAGE}/lib" -name '*.so*' -print0 | while IFS= read -r -d '' so; do
+          # Copy transitive Qt dependencies (e.g. libicu*, libav*, Qt6DBus, Qt6OpenGL)
+          for _ in 1 2 3; do
+            while IFS= read -r -d '' so; do
               copy_qt_deps "${so}"
-            done
+            done < <(find "${STAGE}/lib" -name '*.so*' -print0)
           done
 
           # Set RPATH so the binary finds bundled Qt libs directly
@@ -125,6 +132,7 @@ jobs:
 
           mkdir -p artifacts
           tar -czf "artifacts/pardus-keygen-${TAG}-linux-x86_64.tar.gz" -C dist "pardus-keygen-${TAG}-linux-x86_64"
+          ls -lh artifacts/
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
@@ -164,19 +172,27 @@ jobs:
       - name: Package portable Windows archive
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $tag = $env:GITHUB_REF_NAME
           if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -and "${{ inputs.tag }}" -ne "") {
             $tag = "${{ inputs.tag }}"
           }
           $stage = "dist\pardus-keygen-$tag-windows-x64"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "build\Release\pardus-keygen.exe" "$stage\"
+
+          $exe = if (Test-Path "build\Release\pardus-keygen.exe") { "build\Release\pardus-keygen.exe" } else { "build\pardus-keygen.exe" }
+          Copy-Item $exe "$stage\pardus-keygen.exe"
           Copy-Item "README.md", "COPYING", "LICENSE" "$stage\"
 
-          & "$env:Qt6_DIR\bin\windeployqt.exe" --release --no-translations --no-opengl-sw "$stage\pardus-keygen.exe"
+          $qtBins = (& qmake -query QT_INSTALL_BINS).Trim()
+          $windeployqt = Join-Path $qtBins "windeployqt.exe"
+          Write-Host "Using windeployqt: $windeployqt"
+          & $windeployqt --release --no-translations "$stage\pardus-keygen.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
           Compress-Archive -Path $stage -DestinationPath "artifacts\pardus-keygen-$tag-windows-x64.zip"
+          Get-ChildItem artifacts
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
@@ -228,7 +244,9 @@ jobs:
           fi
 
           APP="build/pardus-keygen.app"
-          "${Qt6_DIR}/bin/macdeployqt" "${APP}" -always-overwrite
+          QT_BINS="$(qmake -query QT_INSTALL_BINS)"
+          echo "Using macdeployqt: ${QT_BINS}/macdeployqt"
+          "${QT_BINS}/macdeployqt" "${APP}" -always-overwrite
           codesign --force --deep --sign - "${APP}"
 
           mkdir -p artifacts dmg_root
@@ -242,6 +260,7 @@ jobs:
 
           ditto -c -k --sequesterRsrc --keepParent "${APP}" \
             "artifacts/pardus-keygen-${TAG}-macos-universal.zip"
+          ls -lh artifacts/
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
