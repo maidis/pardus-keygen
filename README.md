@@ -1,44 +1,38 @@
-## pardus-keygen
+# pardus-keygen (Qt 6 Multi-Distro Edition)
 
-**pardus-keygen** is a well-designed computer program that generates a product licensing key to activate for use [Pardus](http://www.pardus.org.tr/eng/).
+**pardus-keygen**, 2011 yapımı klasik Pardus şaka/parodi anahtar üretecinin **Qt 6 / C++20** ile yeniden yazılmış, tüm bilinen hataları giderilmiş, **19 popüler Linux dağıtımını** ve **4 farklı pencere şeklini** destekleyen modern sürümüdür.
 
-![http://i.imgur.com/ZsJcj.png](http://i.imgur.com/ZsJcj.png)
+> **Yasal Not:** Tüm bunlar hâlâ tamamen bir **şakadır**. Linux dağıtımları özgür ve ücretsizdir.
 
-**NOTE:** pardus-keygen is no longer being actively developed. Please obtain your product keys in a different way.
+## Yenilikler ve Düzeltilen Hatalar
 
-## Installation ##
+- **Qt 6 + CMake Portu:** Eski Qt 4 / `qmake` / Phonon bağımlılıkları kaldırıldı; `Qt6::Widgets`, `Qt6::Svg` ve `Qt6::Multimedia` ile modern C++20'ye taşındı.
+- **4 Farklı Çerçevesiz Pencere Şekli:** Üst çubuktaki şekil düğmesi veya `Ctrl+T` ile anlık olarak geçiş yapılabilir:
+  1. **Klasik Kapsül** (orijinal oval `pardus-keygen` formu)
+  2. **Modern Kart** (yuvarlatılmış cam/metalik kart)
+  3. **Pahlı (Demoscene)** (45° kesimli klasik keygen çerçevesi)
+  4. **Lisans Bileti** (çentikli ve koparma çizgili yazılım kartı)
+- **19 Linux Dağıtımı ve Özgün Biçimler:** Açılır listeden dağıtım seçilebilir; her dağıtımın kendi logosu, tema rengi, farklı anahtar biçimi ve dağıtıma özel **Reset** şakası vardır.
+- **Tek Çalıştırılabilir Dosya (Gömülü Varlıklar):** `hede.xm` müziği, tüm dağıtım logoları (SVG/PNG) ve modern vektörel arayüz ikonları `resources.qrc` ile doğrudan binary içine gömülür.
+- **Gerçek Sonsuz Döngülü XM Müzik Çalar ve Audio Visualizer:** Qt 6'nın dahili FFmpeg (LGPL) arka ucu `.xm` tracker modüllerini yerleşik olarak çözemediği için public domain `jar_xm.h` çözücüsü `Qt6::Multimedia` (`QAudioSink`) ile birlikte kullanılır. Parça bittiğinde (`hede.xm` sonundaki ses kısılması dâhil) XM bağlamı otomatik sıfırlanarak kesintisiz ve sonsuz biçimde yeniden çalar. Canlı PCM akışı 512 örneklik Radix-2 FFT ile analiz edilerek logo çerçevesinin iç kenarında dağıtım renginde dıştan içe doğru hareket eden 56 bantlı bir audio visualizer çizilir.
+- **Eski Hataların Tümü Giderildi:**
+  - `QRandomGenerator` ile `'Z'` ve `'0'` off-by-one hataları düzeltildi.
+  - `besdakikabeklegit()` busy-wait ve re-entrancy hatası `QTimer` ile giderildi.
+  - Çerçevesiz pencere sürükleme desteği eklendi.
+
+## Derleme
+
+```bash
+cmake -B build -DCMAKE_PREFIX_PATH="/path/to/Qt/6.x/..."
+cmake --build build
+./build/pardus-keygen
 ```
-sudo pisi it -c system.devel
-sudo pisi bi https://github.com/maidis/pardus-keygen/raw/master/pardus-package/pspec.xml
-sudo pisi it pardus-keygen*.pisi
-```
 
-## Removal ##
-```
-sudo pisi rm pardus-keygen
-```
+## Kısayollar
 
-## Known Issues ##
-  * Transparency doesn't work well with KWin Shadow effect
-  * Transparency doesn't work without KWin effects
-  * [Phonon can't play music files from Qt resource](http://www.google.com.tr/search?hl=tr&q=qt+resource+phonon)
-  * [Music stops after playing one time](http://code.google.com/p/pardus-keygen/issues/detail?id=1)
-  * [Some generated keys aren't valid](http://code.google.com/p/pardus-keygen/wiki/InvalidKeys)
-
-## Invalid Keys ##
-Please report **invalid keys** to us here so we can take care of them.
-
-## Legal ##
-All of this is a **joke**.
-
-## References ##
-  * [Qt: Keygen Generator schreiben](http://www.youtube.com/watch?v=6ewTVoBEif4) ([part2](http://www.youtube.com/watch?v=vQjLMpyX9nE))
-  * [Generating random characters](http://www.qtcentre.org/threads/4613-Generating-random-characters)
-  * [Phonon multimedia framework](http://doc.qt.nokia.com/latest/phonon-overview.html)
-  * [The Qt Resource System](http://doc.qt.nokia.com/latest/resources.html)
-  * [How to get an simple transparent window](http://developer.qt.nokia.com/forums/viewthread/1107)
-
-## Similar Projects (WTF???) ##
-  * [Pardus Keygen Template](http://forum.tuts4you.com/index.php?showtopic=19574)
-
-![http://i.imgur.com/ZAbX8.png](http://i.imgur.com/ZAbX8.png)
+- `Enter` / `Ctrl+G`: Yeni anahtar üret
+- `Ctrl+C`: Anahtarı panoya kopyala
+- `Ctrl+R`: Dağıtım şakasını (`Reset`) göster
+- `Ctrl+T`: Pencere şeklini değiştir
+- `Ctrl+M`: Müziği aç / kapat
+- `Esc`: Kapat

@@ -1,0 +1,34 @@
+<RCC>
+    <qresource prefix="/music">
+        <file alias="hede.xm">assets/music/hede.xm</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file alias="chevron-down.svg">assets/icons/chevron-down.svg</file>
+        <file alias="close.svg">assets/icons/close.svg</file>
+        <file alias="close-white.svg">assets/icons/close-white.svg</file>
+        <file alias="volume-on.svg">assets/icons/volume-on.svg</file>
+        <file alias="volume-off.svg">assets/icons/volume-off.svg</file>
+        <file alias="shape.svg">assets/icons/shape.svg</file>
+    </qresource>
+    <qresource prefix="/logos">
+        <file alias="pardus.png">assets/logos/pardus.png</file>
+        <file alias="pisilinux.png">assets/logos/pisilinux.png</file>
+        <file alias="ubuntu.svg">assets/logos/ubuntu.svg</file>
+        <file alias="debian.svg">assets/logos/debian.svg</file>
+        <file alias="fedora.svg">assets/logos/fedora.svg</file>
+        <file alias="archlinux.svg">assets/logos/archlinux.svg</file>
+        <file alias="linuxmint.svg">assets/logos/linuxmint.svg</file>
+        <file alias="opensuse.svg">assets/logos/opensuse.svg</file>
+        <file alias="manjaro.svg">assets/logos/manjaro.svg</file>
+        <file alias="gentoo.svg">assets/logos/gentoo.svg</file>
+        <file alias="kalilinux.svg">assets/logos/kalilinux.svg</file>
+        <file alias="nixos.svg">assets/logos/nixos.svg</file>
+        <file alias="popos.svg">assets/logos/popos.svg</file>
+        <file alias="alpinelinux.svg">assets/logos/alpinelinux.svg</file>
+        <file alias="endeavouros.svg">assets/logos/endeavouros.svg</file>
+        <file alias="slackware.svg">assets/logos/slackware.svg</file>
+        <file alias="rockylinux.svg">assets/logos/rockylinux.svg</file>
+        <file alias="redhat.svg">assets/logos/redhat.svg</file>
+        <file alias="linux.svg">assets/logos/linux.svg</file>
+    </qresource>
+</RCC>
