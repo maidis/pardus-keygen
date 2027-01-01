@@ -2,6 +2,8 @@
 
 **pardus-keygen**, 2011 yapımı klasik Pardus şaka/parodi anahtar üretecinin **Qt 6 / C++20** ile yeniden yazılmış, tüm bilinen hataları giderilmiş, **19 popüler Linux dağıtımını** ve **4 farklı pencere şeklini** destekleyen modern sürümüdür.
 
+![pardus-keygen ekran görüntüsü — 4 pencere şekli ve canlı audio visualizer](docs/screenshot.png)
+
 > **Yasal Not:** Tüm bunlar hâlâ tamamen bir **şakadır**. Linux dağıtımları özgür ve ücretsizdir.
 
 ## Yenilikler ve Düzeltilen Hatalar
